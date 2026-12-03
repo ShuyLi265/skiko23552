@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>直式除法標色版作業單生成器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 老師備課桌上的出題工具，清楚、安靜、好操作
+IDEA: 印好的 A4 方格作業單，旁邊是一排出題旋鈕
+PICTURE: 即時預覽的 A4 作業單本身
+COLOUR and TYPE: 深藍 #174878 介面；作業單白底，步驟色紅藍綠紫；楷體
+LAYOUT: 左側設定、右側 A4 預覽；窄螢幕上下堆疊
+*/
+:root{color-scheme:light dark;--bg:light-dark(#eef2f6,#11161c);--panel:light-dark(#ffffff,#1a222b);--ink:light-dark(#18232e,#e6edf3);--mute:light-dark(#5b6b7a,#9fb0c0);--line:light-dark(#d5dde6,#2c3946);--brand:#174878;--brand2:light-dark(#174878,#7fb1e3);--soft:light-dark(#e6eef7,#1f2d3b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "LXGW WenKai TC","DFKai-SB","BiauKai","標楷體",serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);min-height:100vh}
+.ui{background:var(--panel);border-right:1px solid var(--line);padding:22px 20px 40px;position:sticky;top:0;height:100vh;overflow-y:auto}
+h1{font-size:26px;line-height:1.15;margin:0 0 4px;color:var(--brand2);text-wrap:balance}
+.sub{color:var(--mute);font-size:14px;margin:0 0 14px}
+h2{font-size:16px;margin:18px 0 8px}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pills label{position:relative}
+.pills input{position:absolute;opacity:0;inset:0;margin:0}
+.pills span{display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;font-size:15px;cursor:pointer;background:var(--panel)}
+.pills input:checked+span{background:var(--brand);color:#fff;border-color:var(--brand)}
+.pills input:focus-visible+span{outline:3px solid #f0b429;outline-offset:2px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--brand);background:var(--brand);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--brand2)}
+button:focus-visible,input:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+button:disabled{opacity:.5;cursor:wait}
+input[type=text],input[type=number]{font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);width:100%}
+.msg{font-size:14px;margin-top:10px;color:var(--brand2);min-height:1.4em}
+.warn{color:#c2410c}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center}
+.ed{display:grid;grid-template-columns:5.2em 1fr auto 1fr;gap:6px;align-items:center;font-size:14px;margin:4px 0}
+.ed .r{grid-column:2/-1;font-size:13px;color:var(--mute);margin-top:-2px}
+.ed .r.bad{color:#c2410c}
+.pv{padding:22px max(3vw,12px) 60px}
+.lbl{font-size:14px;color:var(--mute);margin:18px 0 6px}
+.pw{width:calc(210mm*var(--s,1));height:calc(297mm*var(--s,1));margin:0 auto;box-shadow:0 2px 14px rgba(0,0,0,.18)}
+.pw .page{transform:scale(var(--s,1));transform-origin:0 0}
+/* ---------- A4 作業單 ---------- */
+.page{width:210mm;height:297mm;background:#fff;color:#1b1b1b;padding:9mm 11mm;display:flex;flex-direction:column;gap:2.5mm;font-family:"DFKai-SB","BiauKai","標楷體","LXGW WenKai TC",serif;font-size:3.9mm;line-height:1.3;overflow:hidden}
+.ph{height:13mm;display:flex;justify-content:space-between;align-items:flex-end;border-bottom:.5mm solid #174878;padding-bottom:1.5mm}
+.ph .t1{font-size:7mm;font-weight:700;color:#174878;letter-spacing:.5mm}
+.ph .t1 small{font-size:3.6mm;font-weight:400;color:#555;margin-left:2mm}
+.ph .who{font-size:3.9mm;white-space:nowrap}
+.lg{height:7mm;display:flex;align-items:center;gap:2.2mm;font-size:3.2mm;color:#333;flex-wrap:nowrap;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:1mm}
+.chip i{display:inline-block;width:3.2mm;height:3.2mm;border-radius:.8mm}
+.lg .sep{color:#aaa}
+.probs{display:grid;grid-template-columns:1fr 1fr;gap:2.5mm 3mm}
+.box{border:.3mm solid #c7d2de;border-radius:2mm;padding:2mm 2.5mm;display:flex;gap:3mm;overflow:hidden;position:relative}
+.box.demo{border:.45mm solid #174878;background:#f7fafd}
+.g{display:grid;align-self:center;flex:none}
+.c{border:.2mm solid #dfe5ec;display:flex;align-items:center;justify-content:center;font-weight:700;position:relative;font-family:"Andika","Segoe UI","Noto Sans TC",sans-serif;line-height:1}
+.c.ol{border-bottom:.6mm solid #1b1b1b}
+.c.br::after{content:"";position:absolute;left:5%;top:-6%;bottom:6%;width:60%;border-right:.6mm solid #1b1b1b;border-radius:0 60% 60% 0/0 50% 50% 0}
+.ar{font-size:.55em;opacity:.85}
+.inf{flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:.5mm 0}
+.eq{font-size:4.6mm;font-weight:700;white-space:nowrap}
+.no{display:inline-block;color:#174878;margin-right:1mm}
+.tag{display:inline-block;background:#174878;color:#fff;font-size:3.2mm;padding:.4mm 2mm;border-radius:2mm;margin-bottom:1mm}
+.res{font-size:4.6mm;font-weight:700;color:#c0392b;margin-top:.8mm;white-space:nowrap}
+.ans,.vf{font-size:3.8mm}
+.ans u,.vf u,.tl u,.inv u,.try u,.wl u{display:inline-block;min-width:11mm;border-bottom:.3mm solid #333;text-decoration:none;text-align:center;font-weight:700;color:#c0392b;line-height:1.25}
+.vf{margin-top:1.5mm}
+.vf u{min-width:8mm}
+.tl{display:flex;flex-direction:column;justify-content:center;gap:3.2mm;font-size:5mm;font-weight:700;padding-left:2mm}
+.tl u{min-width:16mm}
+.wbox{flex-direction:column;gap:2mm}
+.wq{font-size:4.1mm;line-height:1.45;min-height:17mm}
+.wb{display:flex;gap:3mm;flex:1;min-height:0}
+.wb .g{align-self:flex-start}
+.wl{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:4mm;font-size:3.9mm}
+.wl u{min-width:0;width:100%;text-align:left;padding-left:1mm;display:block;min-height:5.5mm}
+.bot{height:31mm;border:.3mm dashed #9fb3c8;border-radius:2mm;padding:1.5mm 3mm}
+.bot h3{margin:0 0 1mm;font-size:3.8mm;color:#174878}
+.inv{display:grid;grid-template-columns:repeat(5,1fr);gap:2mm;font-size:3.7mm}
+.inv div{display:flex;flex-direction:column;gap:1mm;white-space:nowrap}
+.inv u{min-width:7mm}
+.try{display:flex;flex-direction:column;gap:1.6mm;font-size:3.5mm}
+.try .tr{display:flex;gap:1.6mm;align-items:center;white-space:nowrap}
+.try b{color:#8B5A2B;min-width:9mm}
+.try u{min-width:9mm}
+.pf{height:4mm;font-size:3mm;color:#777;text-align:center;margin-top:auto}
+#exp{position:fixed;left:0;top:0;z-index:1}
+#cover{position:fixed;inset:0;z-index:2;background:rgba(15,25,35,.82);color:#fff;display:none;align-items:center;justify-content:center;font-size:20px}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.ui{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}}
+@media print{body{background:#fff}.ui,.lbl,#cover{display:none!important}.app{display:block}.pv{padding:0}.pw{width:auto;height:auto;box-shadow:none;margin:0}.pw .page{transform:none;break-after:page}@page{size:A4;margin:0}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="ui">
+  <h1>直式除法標色版作業單生成器</h1>
+  <p class="sub">依位數、餘數、商中的 0 自動出題；每頁首題是示範，同一次「除、乘、減」用同一個顏色。</p>
+  <h2>作業單種類</h2><div class="pills" id="o-mode"></div>
+  <h2>計算類型（可複選）</h2><div class="pills" id="o-types"></div>
+  <p class="hint">所選類型平均分配後隨機排列。</p>
+  <h2>餘數條件</h2><div class="pills" id="o-rem"></div>
+  <h2>商的 0</h2><div class="pills" id="o-qz"></div>
+  <h2>首位夠不夠除</h2><div class="pills" id="o-first"></div>
+  <p class="hint">二位除數時看被除數前兩位。階層式橫式一律整除，不套用條件。</p>
+  <h2>生成題數</h2><div class="pills" id="o-pages"></div>
+  <h2>頁尾練習區</h2><div class="pills" id="o-bottom"></div>
+  <h2>其他</h2><div class="pills" id="o-flags"></div>
+  <h2>作業單標題</h2><input type="text" id="title" value="直式除法練習" maxlength="20">
+  <div class="row">
+    <button id="b-new">重新出題</button>
+    <button id="b-pdf" class="ghost">下載 PDF</button>
+    <button id="b-png" class="ghost">下載 A4 圖檔</button>
+    <button id="b-print" class="ghost" hidden>列印作業單</button>
+  </div>
+  <div class="msg" id="msg"></div>
+  <details id="edit"><summary>逐題修改數字</summary><div id="edlist"></div></details>
+</aside>
+<main class="pv" id="pv"></main>
+</div>
+<div id="exp"></div>
+<div id="cover">產生中…</div>
+<script>
+{
+const PAL=['#D62839','#1F6FD0','#12945A','#8B3FB5','#D14E8E'];
+const TINT=['#fde3e6','#dfeafb','#dcf3e7','#efe2f7','#fbe3ef'];
+const DIVC='#B5651D';
+const col=i=>PAL[i%PAL.length], tin=i=>TINT[i%TINT.length];
+const TYPES=[['2/1','二位數 ÷ 一位數',2,1],['3/1','三位數 ÷ 一位數',3,1],['4/1','四位數 ÷ 一位數',4,1],['2/2','二位數 ÷ 二位數',2,2],['3/2','三位數 ÷ 二位數',3,2],['4/2','四位數 ÷ 二位數',4,2],['tier','階層式橫式（8÷2、80÷2…）',0,1]];
+const OPT={
+  mode:[['v','直式計算作業單'],['w','應用題作業單']],
+  rem:[['any','不限'],['exact','整除'],['with','有餘數']],
+  qz:[['any','不限'],['none','商不含 0'],['mid','商的中間有 0'],['end','商的末位是 0']],
+  first:[['any','不限'],['enough','首位夠除'],['short','首位不夠除']],
+  bottom:[['inv','乘除互逆練習'],['try','二位除數試商表'],['none','不附']]
+};
+const FLAGS=[['tint','學生格子標色提示'],['verify','加驗算欄'],['key','附答案頁']];
+const EX=[
+ {t:'學校買了{a}本故事書，平均分給{b}個班級，每個班級分到幾本？',ans:'每個班級分到 {q} 本',max:999},
+ {t:'果園採收了{a}顆釋迦，每{b}顆裝成一盒，可以裝成幾盒？',ans:'可以裝成 {q} 盒',max:9999},
+ {t:'一捲緞帶長{a}公分，剪成每段{b}公分，可以剪成幾段？',ans:'可以剪成 {q} 段',max:9999},
+ {t:'運動會有{a}位學生進場，每排{b}人，可以排成幾排？',ans:'可以排成 {q} 排',max:999},
+ {t:'{a}公克的米平均裝進{b}個袋子，每袋裝幾公克？',ans:'每袋裝 {q} 公克',max:9999},
+ {t:'{b}箱鳳梨一共有{a}顆，平均每箱有幾顆？',ans:'每箱有 {q} 顆',max:999}];
+const REM=[
+ {t:'有{a}顆糖果，平分給{b}位小朋友，每人最多分到幾顆？還剩下幾顆？',ans:'每人分到 {q} 顆，剩下 {r} 顆',max:9999},
+ {t:'{a}張貼紙，每{b}張裝成一包，可以裝成幾包？還剩幾張？',ans:'可以裝成 {q} 包，剩下 {r} 張',max:9999},
+ {t:'一條繩子長{a}公分，每{b}公分剪一段，最多可以剪幾段？剩下幾公分？',ans:'可以剪 {q} 段，剩下 {r} 公分',max:9999},
+ {t:'{a}位學生搭遊覽車，每輛車坐{b}人，可以坐滿幾輛車？還剩幾人？',ans:'可以坐滿 {q} 輛，還剩 {r} 人',max:999},
+ {t:'農夫採了{a}顆柳丁，每{b}顆裝一箱，可以裝滿幾箱？還剩幾顆？',ans:'可以裝滿 {q} 箱，還剩 {r} 顆',max:9999}];
+
+const S={mode:'v',types:['2/1','3/1'],rem:'any',qz:'any',first:'any',pages:2,bottom:'inv',tint:true,verify:true,key:true,title:'直式除法練習',seed:Date.now()%1e9,probs:[],relaxed:0};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const per=()=>S.mode==='v'?6:4;
+
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let R=rng(1);
+const ri=(lo,hi)=>lo+Math.floor(R()*(hi-lo+1));
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function ok(a,d,dl,c){
+  if(a<d)return false;
+  const q=Math.floor(a/d),r=a%d,qs=String(q);
+  if(c.rem==='exact'&&r)return false;
+  if(c.rem==='with'&&!r)return false;
+  if(c.qz==='none'&&qs.includes('0'))return false;
+  if(c.qz==='mid'&&!(qs.length>=3&&qs.slice(1,-1).includes('0')))return false;
+  if(c.qz==='end'&&!(qs.length>=2&&qs.endsWith('0')))return false;
+  const pre=+String(a).slice(0,dl);
+  if(c.first==='enough'&&pre<d)return false;
+  if(c.first==='short'&&pre>=d)return false;
+  return true;
+}
+function pickD(dl){if(dl===1)return ri(2,9);let d;do{d=ri(11,99)}while(d%10===0&&R()<.75);return d}
+function genPair(nl,dl,c,used){
+  const lo=10**(nl-1),hi=10**nl-1;
+  for(let t=0;t<5000;t++){
+    const d=pickD(dl);let a;
+    if(c.rem==='exact'){const qa=Math.max(1,Math.ceil(lo/d)),qb=Math.floor(hi/d);if(qa>qb)continue;a=ri(qa,qb)*d}
+    else a=ri(Math.max(lo,d),hi);
+    if(ok(a,d,dl,c)&&!used.has(a+'/'+d)){used.add(a+'/'+d);return{a,d}}
+  }
+  return null;
+}
+function makeProb(t,used){
+  if(t==='tier'){for(let k=0;k<200;k++){const d=ri(2,9),a=d*ri(2,9);if(!used.has('t'+a+'/'+d)){used.add('t'+a+'/'+d);return{type:t,a,d}}}return{type:t,a:8,d:2}}
+  const ty=TYPES.find(x=>x[0]===t),c={rem:S.rem,qz:S.qz,first:S.first};
+  const tries=[c,{...c,qz:'any'},{...c,first:'any'},{...c,qz:'any',first:'any'},{rem:'any',qz:'any',first:'any'}];
+  for(let i=0;i<tries.length;i++){const p=genPair(ty[2],ty[3],tries[i],used);if(p){if(i)S.relaxed++;return{type:t,...p,w:R()}}}
+  return{type:t,a:84,d:4,w:R()};
+}
+function generate(){
+  R=rng(S.seed);S.relaxed=0;const used=new Set();
+  let types=S.types.slice();
+  if(S.mode==='w'){types=types.filter(x=>x!=='tier');if(!types.length)types=['3/1']}
+  const N=S.pages*per(),list=[];
+  for(let i=0;i<N;i++)list.push(types[i%types.length]);
+  shuffle(list);
+  if(S.mode==='v'){ // 示範題盡量不要是階層式
+    for(let p=0;p<S.pages;p++){const s=p*6;if(list[s]==='tier'){const j=list.findIndex((x,k)=>k>s&&k<s+6&&x!=='tier');if(j>0)[list[s],list[j]]=[list[j],list[s]]}}
+  }
+  S.probs=list.map(t=>makeProb(t,used));
+}
+function tierLayers(p){const L=[p.a,p.a*10,p.a*100];if(p.a<10)L.push(p.a*1000);return L}
+
+/* ---------- 直式除法步驟與格子 ---------- */
+function solve(a,d){
+  const D=[...String(a)].map(Number),n=D.length,dl=String(d).length,off=dl+1,C=off+n;
+  const q=Array(n).fill(null),qc=Array(n).fill(0),steps=[];
+  let k=0,cur=D[0];while(cur<d&&k<n-1){k++;cur=cur*10+D[k]}
+  let pos=k,s=0;
+  for(let guard=0;guard<12;guard++){
+    const qq=Math.floor(cur/d),p=qq*d,diff=cur-p;q[pos]=qq;qc[pos]=s;
+    const st={s,pos,cur,p,next:diff,end:pos,final:false};
+    if(pos<n-1){let j=pos+1,nx=diff*10+D[j];
+      while(nx<d&&j<n-1){q[j]=0;qc[j]=s+1;j++;nx=nx*10+D[j]}
+      st.next=nx;st.end=j;if(nx<d){q[j]=0;qc[j]=s+1;st.final=true}
+    }else st.final=true;
+    steps.push(st);if(st.final)break;pos=st.end;cur=st.next;s++;
+  }
+  const rows=2+2*steps.length,G=[...Array(rows)].map(()=>[...Array(C)].map(()=>({})));
+  q.forEach((v,i)=>{if(v!==null)G[0][off+i]={t:v,c:qc[i]}});
+  for(let i=dl;i<C;i++)G[0][i].ol=1;
+  [...String(d)].forEach((ch,i)=>G[1][i]={t:ch,c:'d'});
+  G[1][dl].br=1;
+  D.forEach((v,i)=>G[1][off+i]={t:v,giv:1});
+  steps.forEach((st,i)=>{
+    const r=2+2*i,ps=String(st.p),cs=String(st.cur),e=off+st.pos;
+    [...ps].forEach((ch,m)=>G[r][e-ps.length+1+m]={t:ch,c:st.s});
+    const w=Math.max(ps.length,cs.length);for(let x=e-w+1;x<=e;x++)G[r][x].ul=st.s;
+    for(let x=e+1;x<=off+st.end;x++)G[r][x].ar=st.s+1;
+    const ns=String(st.next),ne=off+st.end;
+    [...ns].forEach((ch,m)=>{const x=ne-ns.length+1+m;G[r+1][x]={t:ch,c:x<=e?st.s:st.s+1}});
+  });
+  return{G,C,rows,steps:steps.length,q:Math.floor(a/d),r:a%d};
+}
+function gridHTML(sol,rows,cs,show){
+  const tint=S.tint&&!show;let h='';
+  for(let r=0;r<rows;r++)for(let x=0;x<sol.C;x++){
+    const c=(sol.G[r]||[])[x]||{};let st='',txt='',cls='c';
+    if(c.ol)cls+=' ol';if(c.br)cls+=' br';
+    if(c.c==='d'){txt=c.t;st+='color:'+DIVC+';'}
+    else if(c.giv){txt=c.t}
+    else if(c.t!==undefined){if(show){txt=c.t;st+='color:'+col(c.c)+';'}if(tint)st+='background:'+tin(c.c)+';'}
+    else if(c.ar!==undefined&&show){txt='<span class="ar">↓</span>';st+='color:'+col(c.ar)+';'}
+    if(c.ul!==undefined&&(show||S.tint))st+='border-bottom:.5mm solid '+col(c.ul)+';';
+    h+=`<div class="${cls}" style="${st}">${txt}</div>`;
+  }
+  return`<div class="g" style="grid-template-columns:repeat(${sol.C},${cs}mm);grid-auto-rows:${cs}mm;font-size:${(cs*.7).toFixed(2)}mm">${h}</div>`;
+}
+
+/* ---------- 頁面 ---------- */
+const U=v=>`<u>${v===undefined?'':v}</u>`;
+function layout(){
+  const inner=297-18,bot=S.bottom==='none'?0:31;
+  const area=inner-13-7-4-bot-2.5*(bot?4:3);
+  return S.mode==='v'?{area,boxH:(area-5)/3}:{area,boxH:(area-2.5)/2};
+}
+function pageCell(list,L){
+  let rows=0,C=0;const sols=list.map(p=>p.type==='tier'?null:solve(p.a,p.d));
+  sols.forEach(s=>{if(s){rows=Math.max(rows,s.rows);C=Math.max(C,s.C)}});
+  rows=Math.max(rows,4);
+  const gh=S.mode==='v'?L.boxH-4.6:L.boxH-4.6-21,gw=S.mode==='v'?50:60;
+  return{sols,rows,cs:Math.max(4.5,Math.min(S.mode==='v'?8.5:10,gh/rows,gw/Math.max(C,4))).toFixed(2)};
+}
+function vBox(p,sol,label,demo,show,rows,cs){
+  const sh=show||demo;
+  if(p.type==='tier'){
+    return`<div class="box${demo?' demo':''}"><div class="inf" style="flex:none">${demo?'<span class="tag">示範</span>':''}<div class="eq">${label?`<span class="no">${label}</span>`:''}階層式</div></div><div class="tl">${tierLayers(p).map(x=>`<div>${x} ÷ ${p.d} ＝ ${U(sh?x/p.d:'')}</div>`).join('')}</div></div>`;
+  }
+  const res=sh?(sol.q+(sol.r?' … '+sol.r:'')):'';
+  return`<div class="box${demo?' demo':''}">${gridHTML(sol,rows,cs,sh)}<div class="inf"><div>${demo?'<span class="tag">示範</span>':''}<div class="eq">${label?`<span class="no">${label}</span>`:''}${p.a} ÷ ${p.d} ＝</div>${sh?`<div class="res">${res}</div>`:''}</div><div><div class="ans">商 ${U(sh?sol.q:'')}${S.rem==='exact'?'':`　餘 ${U(sh?sol.r:'')}`}</div>${S.verify?`<div class="vf">驗算：<br>${U(sh?sol.q:'')}×${U(sh?p.d:'')}＋${U(sh?sol.r:'')}＝${U(sh?p.a:'')}</div>`:''}</div></div></div>`;
+}
+function wTpl(p){const r=p.a%p.d,L=(r?REM:EX).filter(t=>p.a<=t.max),list=L.length?L:(r?REM:EX);return list[Math.floor((p.w||0)*list.length)%list.length]}
+const fill=(s,p,sol)=>s.replace('{a}',p.a).replace('{b}',p.d).replace('{q}',sol.q).replace('{r}',sol.r);
+function wBox(p,sol,label,show,rows,cs){
+  const t=wTpl(p);
+  const blank={G:[],C:sol.C};
+  return`<div class="box wbox"><div class="wq"><span class="no" style="font-weight:700">${label}</span>${fill(t.t,p,sol)}</div><div class="wb">${show?gridHTML(sol,rows,cs,true):(S.tint?gridHTML(sol,rows,cs,false):gridHTML(blank,rows,cs,false))}<div class="wl"><div>列式：${U(show?`${p.a} ÷ ${p.d} ＝ ${sol.q}${sol.r?' … '+sol.r:''}`:'')}</div><div>答：${U(show?fill(t.ans,p,sol):'')}</div></div></div></div>`;
+}
+function legend(){
+  return`<div class="lg">${PAL.slice(0,4).map((c,i)=>`<span class="chip"><i style="background:${c}"></i>第${'一二三四'[i]}次</span>`).join('')}<span class="chip"><i style="background:${DIVC}"></i>除數</span><span class="sep">｜</span>步驟：除（商）→ 乘 → 減 → 比 → 拉下（↓）</div>`;
+}
+function bottom(pi,list,show){
+  if(S.bottom==='none')return'';
+  const r=rng(S.seed+pi*977+13);
+  if(S.bottom==='try'){
+    const ds=[...new Set(list.filter(p=>p.type!=='tier'&&p.d>9).map(p=>p.d))].slice(0,2);
+    if(ds.length)return`<div class="bot"><h3>試商表：先把除數的倍數算出來，再找商</h3><div class="try">${ds.map(d=>`<div class="tr"><b>${d}</b>${[1,2,3,4,5,6,7,8,9].map(m=>`×${m}${U(show||m===1?d*m:'')}`).join('')}</div>`).join('')}</div></div>`;
+  }
+  const g=[];const seen=new Set();
+  while(g.length<5){const t=2+Math.floor(r()*8),m=2+Math.floor(r()*8);if(seen.has(t*10+m))continue;seen.add(t*10+m);g.push([t,m])}
+  return`<div class="bot"><h3>乘除互逆練習</h3><div class="inv">${g.map(([t,m])=>`<div><span>${t} × ${m} ＝ ${U(show?t*m:'')}</span><span>${t*m} ÷ ${t} ＝ ${U(show?m:'')}</span><span>${t*m} ÷ ${m} ＝ ${U(show?t:'')}</span></div>`).join('')}</div></div>`;
+}
+function pageHTML(pi,show){
+  const n=per(),list=S.probs.slice(pi*n,pi*n+n),L=layout(),{sols,rows,cs}=pageCell(list,L);
+  let body;
+  if(S.mode==='v'){
+    let k=0;body=`<div class="probs" style="grid-template-rows:repeat(3,${L.boxH.toFixed(2)}mm)">${list.map((p,i)=>vBox(p,sols[i],i===0?'':circ(++k),i===0,show,rows,cs)).join('')}</div>`;
+  }else{
+    body=`<div class="probs" style="grid-template-rows:repeat(2,${L.boxH.toFixed(2)}mm)">${list.map((p,i)=>wBox(p,sols[i],(pi*4+i+1)+'. ',show,rows,cs)).join('')}</div>`;
+  }
+  const title=esc(S.title||'直式除法練習');
+  return`<div class="page"><div class="ph"><div class="t1">${title}${show?'<small>解答</small>':''}</div><div class="who">${show?'':'____年____班　座號____　姓名__________'}</div></div>${legend()}${body}${bottom(pi,list,show)}<div class="pf">第 ${pi+1} 頁${show?'（解答）':''}</div></div>`;
+}
+function circ(n){return n<=20?String.fromCharCode(0x245F+n):String.fromCharCode(0x3250+n-20)}
+function allPages(){const out=[];for(let i=0;i<S.pages;i++)out.push({lab:`學生作業單・第 ${i+1} 頁`,html:pageHTML(i,false)});if(S.key)for(let i=0;i<S.pages;i++)out.push({lab:`解答・第 ${i+1} 頁`,html:pageHTML(i,true)});return out}
+
+/* ---------- 介面 ---------- */
+function pills(id,name,opts,isOn,onPick,multi){
+  $(id).innerHTML=opts.map(([v,l])=>`<label><input type="${multi?'checkbox':'radio'}" name="${name}" value="${v}" ${isOn(v)?'checked':''}><span>${l}</span></label>`).join('');
+  $(id).onchange=e=>onPick(e.target.value,e.target.checked,e.target);
+}
+function pageOpts(){return[1,2,3,4,5,6].map(p=>[String(p),`${p*per()} 題・${p} 頁`])}
+function buildUI(){
+  pills('o-mode','mode',OPT.mode,v=>S.mode===v,v=>{S.mode=v;buildUI();regen()});
+  pills('o-types','types',TYPES.map(t=>[t[0],t[1]]),v=>S.types.includes(v),(v,on,el)=>{
+    if(on)S.types.push(v);else{if(S.types.length===1){el.checked=true;say('至少要選一種計算類型。',1);return}S.types=S.types.filter(x=>x!==v)}regen()},1);
+  ['rem','qz','first','bottom'].forEach(k=>pills('o-'+k,k,OPT[k],v=>S[k]===v,v=>{S[k]=v;k==='bottom'?render():regen()}));
+  pills('o-pages','pages',pageOpts(),v=>S.pages===+v,v=>{S.pages=+v;regen()});
+  pills('o-flags','flags',FLAGS,v=>S[v],(v,on)=>{S[v]=on;render()},1);
+}
+function say(t,warn){$('msg').textContent=t;$('msg').className='msg'+(warn?' warn':'')}
+function regen(){generate();render();say(S.relaxed?`有 ${S.relaxed} 題找不到完全符合的數字，已放寬條件（例如二位數÷一位數的商不可能「中間有 0」）。`:'',S.relaxed)}
+function fit(){const w=$('pv').clientWidth-2*Math.min(40,$('pv').clientWidth*.04);const s=Math.min(1,w/793.7);document.documentElement.style.setProperty('--s',s.toFixed(4))}
+function render(){
+  $('pv').innerHTML=allPages().map(p=>`<div class="lbl">${p.lab}</div><div class="pw">${p.html}</div>`).join('');
+  fit();renderEdit();
+}
+function renderEdit(){
+  const n=per();
+  $('edlist').innerHTML=S.probs.map((p,i)=>{
+    const pg=Math.floor(i/n)+1,k=i%n,lab=`第${pg}頁 `+(S.mode==='v'?(k===0?'示範':'第'+k+'題'):'第'+(k+1)+'題');
+    const info=p.type==='tier'?'階層式：'+tierLayers(p).join('、')+' ÷ '+p.d:`商 ${Math.floor(p.a/p.d)}　餘 ${p.a%p.d}`;
+    return`<div class="ed"><span>${lab}</span><input type="number" inputmode="numeric" data-i="${i}" data-k="a" value="${p.a}" aria-label="${lab}被除數"><span>÷</span><input type="number" inputmode="numeric" data-i="${i}" data-k="d" value="${p.d}" aria-label="${lab}除數"><div class="r" id="er${i}">${info}</div></div>`;
+  }).join('');
+}
+$('edlist').addEventListener('change',e=>{
+  const el=e.target;if(!el.dataset.k)return;
+  const i=+el.dataset.i,p=S.probs[i],v=Math.round(+el.value);
+  const a=el.dataset.k==='a'?v:p.a,d=el.dataset.k==='d'?v:p.d;
+  let err='';
+  if(!(d>=2&&d<=99))err='除數請用 2～99。';
+  else if(p.type==='tier'&&!(a>=1&&a<=99&&a%d===0))err='階層式的第一層請用能整除、二位數以內的數。';
+  else if(p.type!=='tier'&&!(a>=d&&a<=99999))err='被除數要大於或等於除數，且不超過五位數。';
+  if(err){$('er'+i).textContent=err;$('er'+i).className='r bad';el.value=p[el.dataset.k];return}
+  p.a=a;p.d=d;render();
+});
+
+/* ---------- 下載與列印 ---------- */
+const LIBS=['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'];
+let libP=null;
+function loadLibs(){return libP||(libP=Promise.all(LIBS.map(u=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=()=>rej(new Error('lib'));document.head.appendChild(s)}))))}
+async function canvases(){
+  await loadLibs();if(document.fonts)await document.fonts.ready;
+  const box=$('exp'),pages=allPages(),out=[];
+  for(let i=0;i<pages.length;i++){
+    $('cover').textContent=`產生中… ${i+1} / ${pages.length} 頁`;
+    box.innerHTML=pages[i].html;
+    out.push({lab:pages[i].lab,c:await html2canvas(box.firstElementChild,{scale:2.4,backgroundColor:'#fff',logging:false})});
+  }
+  box.innerHTML='';return out;
+}
+async function saveFile(name,blob){
+  let dl=null;
+  try{if(window.claude&&window.claude.use)dl=await window.claude.use('downloads')}catch(e){}
+  if(dl){try{await dl.save({filename:name,data:blob});return'已下載：'+name}catch(e){return e&&e.code==='declined'?'已取消下載。':'這個檢視無法下載檔案，請在瀏覽器中開啟本頁。'}}
+  if(window.self===window.top){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();return'已下載：'+name}
+  return'這個檢視無法下載檔案，請在瀏覽器中開啟本頁。';
+}
+async function exportAs(kind,btn){
+  btn.disabled=true;$('cover').style.display='flex';
+  try{
+    const cs=await canvases(),base=(S.title||'直式除法練習').replace(/[\\/:*?"<>|]/g,'');let blob,name;
+    if(kind==='pdf'){const pdf=new jspdf.jsPDF({unit:'mm',format:'a4'});cs.forEach((x,i)=>{if(i)pdf.addPage();pdf.addImage(x.c.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297)});blob=pdf.output('blob');name=base+'.pdf'}
+    else{const z=new JSZip();for(const x of cs){const b=await new Promise(r=>x.c.toBlob(r,'image/png'));z.file(x.lab.replace('・','_').replace(/\s/g,'')+'.png',b)}blob=await z.generateAsync({type:'blob'});name=base+'_A4圖檔.zip'}
+    $('cover').style.display='none';
+    say(await saveFile(name,blob));
+  }catch(e){say('產生檔案時發生問題，請再試一次。',1)}
+  $('cover').style.display='none';btn.disabled=false;
+}
+$('b-pdf').onclick=e=>exportAs('pdf',e.currentTarget);
+$('b-png').onclick=e=>exportAs('png',e.currentTarget);
+$('b-new').onclick=()=>{S.seed=(S.seed*7+12345)%1e9;regen()};
+$('title').oninput=e=>{S.title=e.target.value;render()};
+if(window.self===window.top){$('b-print').hidden=false;$('b-print').onclick=()=>window.print()}
+addEventListener('resize',fit);
+buildUI();regen();
+}
+</script>
+</body>
+</html>
